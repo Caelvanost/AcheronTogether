@@ -1,3 +1,5 @@
+> **Document historique — v0.2.0 / v0.3.0.** Conservé sans suppression pour retracer la conception. Les passages sur le wipe continu, l'absence de respawn solo et la restauration des conséquences à Stop ont été remplacés par les ADR-008, ADR-009 et ADR-010. Pour le comportement actuel, consulter [ARCHITECTURE](ARCHITECTURE.md), [REQUIREMENTS](REQUIREMENTS.md), [DECISIONS](DECISIONS.md) et [TESTING](TESTING.md). Les tests ci-dessous sont des scénarios historiques, non des résultats de validation.
+
 # Acheron Together Respawn Design
 
 This document describes the multiplayer respawn architecture introduced in v0.2.0 and revised in v0.3.0.

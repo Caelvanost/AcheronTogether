@@ -8,3 +8,11 @@ CMakeUserPresets.json
 *.VC.db
 *.VC.opendb
 *.log
+
+# Local assistant state and authentication (never import as project memory)
+/.codex/
+/.chatgpt/
+/.env
+/.env.*
+!/.env.example
+*.dmp

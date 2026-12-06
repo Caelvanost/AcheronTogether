@@ -1,263 +1,51 @@
 # Acheron Together
 
-Acheron Together is an experimental SKSE/CommonLibSSE-NG plugin that turns Acheron into a multiplayer defeat/death and checkpoint layer for Skyrim Together Reborn.
-
-Current development version: **v0.3.2**.
+Plugin expérimental SKSE / CommonLibSSE-NG pour Skyrim Special Edition / Anniversary Edition et Skyrim Together Reborn. Il ajoute une couche de synchronisation des états Acheron et de récupération locale des joueurs sans modifier le code d'Acheron ni celui de STR.
 
-## v0.3.2 highlights
-
-v0.3.2 adds delayed solo Defeat recovery while keeping the v0.3.1 checkpoint fixes.
-
-- when no other STR player is present, a local `Defeated` state now starts a configurable solo respawn timer;
-- the default solo Defeat delay is **30 seconds**;
-- rescue/normal recovery cancels the solo timer immediately;
-- true death cancels the solo timer and uses the existing true-death respawn path instead;
-- connecting another STR player cancels the solo timer and restores normal multiplayer party-wipe semantics;
-- the MCM exposes **Respawn after solo Defeat** and **Solo Defeat delay**;
-- checkpoint marker resolution uses the Skyrim `XMarker` EditorID;
-- checkpoint tracking waits for SKSE `kPostLoadGame` before becoming active;
-- failed STRPM sends while disconnected are throttled to the heartbeat interval;
-- saves, interior transitions and periodic outdoor checkpoints remain configurable.
-
-## Intended gameplay
-
-A player is considered **incapacitated** when they are either Acheron `Defeated` or truly `Dead`.
-
-### Solo Defeat
-
-```text
-Only local player present
-        ↓
-Player = Defeated
-        ↓
-30 s default solo delay
-        ↓
-recover to Normal
-        ↓
-return to local checkpoint
-```
+Version du dépôt : [VERSION](VERSION). La v0.4.0 réorganise la documentation et la mémoire du projet ; elle conserve le runtime de la v0.3.4. Historique : [CHANGELOG](CHANGELOG.md). La validation multijoueur du correctif de wipe reste à effectuer.
 
-If the player is rescued before the timer expires, the timer is cancelled. If the player becomes truly `Dead`, the true-death path takes priority.
+## Fonctionnalités
 
-### One player is defeated in multiplayer
+- États Acheron Normal, Pacified, Defeated et indicateur Skyrim Dead synchronisés via STRPluginMessagingAPI (STRPM) et ProxyResolver.
+- Checkpoint invisible local, mis à jour à la suite d'une sauvegarde Skyrim, du chargement d'une partie, d'une transition impliquant un intérieur, d'un timer extérieur hors combat ou d'une demande MCM. Pas de checkpoint lorsque le joueur est Defeated ou Dead.
+- Defeat solo : récupération au checkpoint après 30 s par défaut. Si un autre joueur connu est actif, une défaite simple n'entraîne pas de respawn de groupe.
+- True death : respawn individuel après 1,5 s par défaut, avec traitement du killmove prévu dans le code.
+- Party wipe : quand tous les joueurs connus sont incapacitated, chaque client récupère son joueur local après 1,25 s par défaut. Le wipe est verrouillé dès sa détection ; le Normal d'un autre client ne l'annule plus.
+- MCM SkyUI et configuration INI ; outils de simulation F6/F7.
 
-```text
-Player 1 = Defeated
-Player 2 = Alive
-        ↓
-No party respawn
-        ↓
-Player 2 remains active / may rescue Player 1
-```
-
-### True death
-
-```text
-Player 1 = Dead
-Player 2 = Alive
-        ↓
-true-death delay
-        ↓
-Player 1 resurrects locally
-        ↓
-Player 1 returns to Player 1's local checkpoint
-```
-
-### Party wipe
-
-```text
-Player 1 = Defeated or Dead
-Player 2 = Defeated or Dead
-        ↓
-all known STR players incapacitated
-        ↓
-party-wipe delay
-        ↓
-each client recovers its local player
-        ↓
-each client returns to its own checkpoint
-```
+Les exigences, différences entre comportements attendus et implémentés, ainsi que l'état des validations sont dans [REQUIREMENTS](docs/REQUIREMENTS.md), [KNOWN_ISSUES](docs/KNOWN_ISSUES.md) et [TESTING](docs/TESTING.md). La table des joueurs connus n'est pas une API de roster autoritative de party STR.
 
-## Checkpoints
+## Prérequis et compatibilité
 
-Each client owns one invisible runtime `XMarker`. Acheron Together resolves the Skyrim static by EditorID and creates a local runtime reference only after the loaded game is ready.
+Cible historique de développement : Skyrim SE/AE 1.6.1170, SKSE64 2.2.6, Skyrim Together Reborn 1.8.0, STRPluginMessagingAPI 0.8.x avec ProxyResolver (interfaces ABI 2 et 1), Acheron 1.11.x, SkyUI. Ces versions sont les cibles de travail connues, pas une garantie de compatibilité générale. Aucun support VR, autre runtime ou autre version STR n'est établi.
 
-Default triggers:
+## Installation et utilisation
 
-- initial checkpoint after `kPostLoadGame` / new game;
-- every SKSE `kSaveGame` event;
-- two seconds after a cell transition involving an interior;
-- every five real-time minutes outdoors while not in combat.
+1. Compiler le ZIP ou disposer d'un build compatible ; installer via Vortex et activer AcheronTogether.esp.
+2. Installer les dépendances requises et lancer Skyrim via SKSE. En multijoueur, utiliser la même version sur chaque client.
+3. Lors de la validation, désactiver BCBS/BCBS Respawn Patch ou tout système de respawn concurrent pour isoler Acheron Together.
+4. Dans le MCM **Acheron Together**, vérifier les trois pages Checkpoints, Respawn et Debug.
+5. Charger une sauvegarde, puis sauvegarder à un emplacement sûr. Si les notifications sont activées, un checkpoint réussi affiche Checkpoint updated.
+6. F6 simule logiquement Defeated ; F7 simule logiquement Dead sans tuer le personnage. Les boutons MCM équivalents permettent les mêmes tests. Désactiver les hotkeys de debug en jeu normal si souhaité. La simulation ne prouve pas une défaite ou une mort réelle d'Acheron/Skyrim.
 
-A checkpoint is never updated while the local player is `Defeated` or `Dead`.
+La configuration est lue et écrite dans Data/SKSE/Plugins/AcheronTogether.ini. Le fichier modèle est [config/AcheronTogether.ini](config/AcheronTogether.ini). Pour les valeurs, limites et identifiants, voir [ARCHITECTURE](docs/ARCHITECTURE.md).
 
-When notifications are enabled, a successful update displays:
+## Compilation
 
-```text
-Checkpoint updated.
-```
+Windows : CMake 3.24+, compilateur MSVC compatible C++23, vcpkg et sources Papyrus Skyrim/SkyUI. À la racine :
 
-## MCM
+    .\build_release.bat
 
-`AcheronTogether.esp` is a small ESL-flagged plugin containing only a Start Game Enabled quest used to host the SkyUI MCM.
+Le script configure CMake, compile la DLL et les deux scripts Papyrus, génère l'ESP ESL-flagged depuis les YAML Spriggit 0.40.1, copie l'INI, puis produit dist/AcheronTogether-v<VERSION>.zip.
 
-### Checkpoints
+Le ZIP contient AcheronTogether.esp, Scripts/AcheronTogetherNative.pex, Scripts/AcheronTogetherMCM.pex, SKSE/Plugins/AcheronTogether.dll et SKSE/Plugins/AcheronTogether.ini. Voir [DEVELOPMENT](docs/DEVELOPMENT.md) pour la procédure détaillée.
 
-- **On every Skyrim save**
-- **On interior transition**
-- **Initial checkpoint after load**
-- **Show checkpoint notification**
-- **Periodic outdoor checkpoint**
-- **Outdoor interval**
-- **Update checkpoint now**
+## Diagnostic
 
-### Respawn
+Log : Documents/My Games/Skyrim Special Edition/SKSE/AcheronTogether.log. Préfixes utiles : ACHCFG, ACHMCM, ACHNET, ACHRESP, ACHDEBUG. Après un wipe réussi, chaque client doit afficher ACHRESP party wipe latched puis ACHRESP RESPAWN reason=party-wipe. Ne pas partager les logs non expurgés publiquement.
 
-- **Respawn after solo Defeat**
-- **Solo Defeat delay** — default 30 s
-- **Individual true-death respawn**
-- **True-death delay**
-- **Party-wipe respawn**
-- **Party-wipe delay**
+## Documentation et contribution
 
-### Debug
+Point d'entrée agents : [AGENTS.md](AGENTS.md). Navigation : [docs/INDEX.md](docs/INDEX.md). Reprise de travail : [STATUS](docs/STATUS.md), [HANDOVER](docs/HANDOVER.md), [DEVELOPMENT](docs/DEVELOPMENT.md), [TESTING](docs/TESTING.md). Historique et contexte durable : [MEMORY](docs/MEMORY.md), [DECISIONS](docs/DECISIONS.md), [CHANGELOG](CHANGELOG.md).
 
-- **Enable debug hotkeys**
-- **F6 — Simulated Defeat**
-- **F7 — Simulated True Death**
-- **Simulate Defeat now**
-- **Simulate True Death now**
-
-All MCM settings are persisted in:
-
-```text
-Data/SKSE/Plugins/AcheronTogether.ini
-```
-
-## Debug semantics
-
-### F6 / Simulated Defeat
-
-F6 forces Acheron Together's local state to `Defeated`. With no other STR player present, it now exercises the solo Defeat timer. With another player present, it continues to exercise multiplayer party-wipe logic.
-
-Expected solo test:
-
-```text
-F6
-→ Simulated Defeat
-→ ACHRESP solo defeat detected
-→ wait configured delay (30 s default)
-→ ACHRESP solo defeat timeout reached
-→ ACHRESP RESPAWN reason=solo-defeat
-→ return to checkpoint
-```
-
-Expected two-client test:
-
-```text
-P1 F6
-→ P1 network state = Defeated
-→ P2 alive
-→ no respawn
-
-P2 F6
-→ P2 network state = Defeated
-→ both clients know all players are incapacitated
-→ party wipe
-→ both return to their checkpoints
-```
-
-### F7 / Simulated True Death
-
-F7 does not damage the player. It forces `dead=1` in Acheron Together, exercises the same individual respawn pipeline, then clears the override after respawn.
-
-## Network protocol
-
-Channel:
-
-```text
-acherontogether
-```
-
-Wire payload:
-
-```text
-AT2|<revision>|<acheron-state>|<dead>
-```
-
-Messages use reliable + ordered STRPM delivery. A five-second heartbeat resends the current local state for reconnect and late-proxy convergence. Failed sends while no STR session is connected use the same retry cadence rather than retrying every 250 ms worker tick.
-
-Acheron Together is **STRPM-only**. There is no custom UDP transport.
-
-## Requirements
-
-Development target:
-
-- Skyrim Special Edition / Anniversary Edition 1.6.1170
-- SKSE64 2.2.6
-- Skyrim Together Reborn 1.8.0
-- STRPluginMessagingAPI 0.8.x with ProxyResolver
-- Acheron 1.11.x
-- SkyUI for the MCM
-
-## Build
-
-```powershell
-.\build_release.bat
-```
-
-Expected output:
-
-```text
-dist/AcheronTogether-v0.3.2.zip
-```
-
-## v0.3.2 validation pass
-
-### Solo Defeat
-
-1. Install v0.3.2 and connect to an STR server with no other player in the party.
-2. Create/update a checkpoint and move away from it.
-3. Leave `Respawn after solo Defeat` enabled and `Solo Defeat delay` at 30 seconds.
-4. Press F6 or use `Simulate Defeat now`.
-5. Verify there is no immediate respawn.
-6. After about 30 seconds, verify the player returns to the checkpoint.
-7. Verify the log contains `ACHRESP solo defeat detected`, `ACHRESP solo defeat timeout reached`, and `ACHRESP RESPAWN reason=solo-defeat`.
-
-### Multiplayer
-
-1. Connect a second player.
-2. Defeat only P1 and verify the solo timer is not used and no respawn occurs while P2 is alive.
-3. Defeat P2 and verify the normal party-wipe path still returns both clients to their own checkpoints.
-
-## Logs
-
-```text
-Documents/My Games/Skyrim Special Edition/SKSE/AcheronTogether.log
-```
-
-Useful markers:
-
-```text
-ACHCFG
-ACHMCM
-ACHNET STRPM READY
-ACHNET LOCAL
-ACHNET TX
-ACHNET RX
-ACHNET PROXY
-ACHRESP game load complete; checkpoint tracking enabled
-ACHRESP checkpoint marker created
-ACHRESP CHECKPOINT
-ACHRESP solo defeat detected
-ACHRESP solo defeat timer cancelled
-ACHRESP solo defeat timeout reached
-ACHRESP party wipe candidate detected
-ACHRESP RESPAWN
-ACHDEBUG simulated defeat requested
-ACHDEBUG simulated true death requested
-```
-
-## Experimental status
-
-v0.3.2 is a development build. Validate the new solo Defeat timer locally/alone on an STR server before running the full two-client matrix.
+Le développement actif se trouvait sur dev/mcm-v0.3.0 lors de l'audit initial ; main n'était que le commit d'initialisation. Vérifier l'état réel des branches avant de travailler.
